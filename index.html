@@ -1,0 +1,1911 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VŨ HUY TÙNG AUTOMATION - 3D Factory & Robotics Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #12161d; color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+    }
+    .font-mono-tech { font-family: 'JetBrains Mono', monospace; }
+
+    /* Custom industrial scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #161920; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    /* Custom range slider */
+    input[type="range"].ind-slider {
+      -webkit-appearance: none; appearance: none;
+      width: 100%; height: 6px; border-radius: 3px;
+      background: #0f172a; border: 1px solid #334155; outline: none;
+    }
+    input[type="range"].ind-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 14px; height: 14px; border-radius: 3px;
+      background: #38bdf8; border: 1px solid #e0f2fe;
+      cursor: pointer; box-shadow: 0 0 8px rgba(56,189,248,0.6);
+    }
+    input[type="range"].ind-slider::-moz-range-thumb {
+      width: 14px; height: 14px; border-radius: 3px;
+      background: #38bdf8; border: 1px solid #e0f2fe; cursor: pointer;
+    }
+
+    @keyframes pulseLed {
+      0%, 100% { opacity: 1; box-shadow: 0 0 8px #22c55e; }
+      50% { opacity: 0.45; box-shadow: 0 0 2px #22c55e; }
+    }
+    .led-pulse { animation: pulseLed 1.4s infinite ease-in-out; }
+
+    .machine-btn.active {
+      background: linear-gradient(90deg, rgba(14,165,233,0.22), rgba(14,165,233,0.06));
+      border-color: #0ea5e9;
+      color: #f8fafc;
+      box-shadow: inset 3px 0 0 #38bdf8;
+    }
+    .tab-btn.active {
+      color: #38bdf8;
+      border-bottom: 2px solid #38bdf8;
+      background: rgba(56,189,248,0.08);
+    }
+    .phys-btn {
+      transition: transform 0.08s ease, box-shadow 0.12s ease;
+    }
+    .phys-btn:active { transform: translateY(1px) scale(0.98); }
+
+    @keyframes shakeError {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .shake-ng { animation: shakeError 0.4s ease-in-out; }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden select-none">
+
+  <!-- ADMIN LOGIN OVERLAY (REQUIRED: PASSWORD 862011) -->
+  <div id="adminLoginModal" class="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0e14]/90 backdrop-blur-md p-4">
+    <div id="loginCard" class="w-full max-w-md bg-[#161b24]/95 border border-slate-700/90 rounded-xl shadow-2xl overflow-hidden">
+      <div class="bg-gradient-to-r from-sky-900/60 to-blue-900/40 px-6 py-4 border-b border-slate-700/80 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-sky-500/20 border border-sky-400/50 flex items-center justify-center text-sky-300">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+          </svg>
+        </div>
+        <div>
+          <h2 class="text-base font-extrabold tracking-wide text-white">VŨ HUY TÙNG AUTOMATION</h2>
+          <p class="text-[11px] text-sky-300 font-medium">Xác thực quyền Admin hệ thống 3D Factory</p>
+        </div>
+      </div>
+
+      <form id="adminLoginForm" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">Mật khẩu quản trị (Admin Password)</label>
+          <input id="adminPasswordInput" type="password" inputmode="numeric" placeholder="Nhập mật khẩu..." autocomplete="off"
+            class="w-full px-3.5 py-2.5 rounded-lg bg-[#0e1218] border border-slate-600 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/30 text-white font-mono-tech text-sm outline-none transition" />
+        </div>
+
+        <div id="loginFeedback" class="hidden px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-2 border"></div>
+
+        <button type="submit" class="w-full py-2.5 rounded-lg font-extrabold text-sm bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-lg transition">
+          ĐĂNG NHẬP HỆ THỐNG
+        </button>
+
+        <div class="text-center text-[10px] font-mono-tech text-slate-500">
+          EXPORT-GRADE 3D SIMULATOR • BY DEV VŨ HUY TÙNG
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOP STATUS BAR -->
+  <header class="h-14 shrink-0 bg-[#181c23] border-b border-slate-700/80 px-3 flex items-center justify-between gap-2 z-30 shadow-lg">
+    <!-- Brand -->
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-9 h-9 rounded-md bg-gradient-to-br from-sky-500 to-blue-700 border border-sky-300/40 flex items-center justify-center shadow-md shrink-0">
+        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+        </svg>
+      </div>
+      <div class="leading-tight truncate">
+        <div class="flex items-center gap-2">
+          <span class="font-extrabold text-sm sm:text-base tracking-wide text-white truncate">VŨ HUY TÙNG AUTOMATION</span>
+          <span class="hidden sm:inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 tracking-wider">BY DEV VŨ HUY TÙNG</span>
+        </div>
+        <div id="activeMachineSubtitle" class="text-[11px] text-sky-400 font-medium truncate">
+          Máy Bôi Keo 3 Trục XYZ (Allegro/Inovance)
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Coordinates Readout Chips -->
+    <div id="axisChipsContainer" class="hidden md:flex items-center gap-1.5 font-mono-tech text-xs overflow-x-auto">
+      <!-- Dynamically populated -->
+    </div>
+
+    <!-- Actuator Badge + Right Sidebar Toggle -->
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="lockAdminBtn" title="Khóa / Đăng xuất Admin" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-bold bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 transition">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span>ADMIN: OK</span>
+      </button>
+      <div id="actuatorBadge" class="px-2.5 py-1 rounded text-xs font-bold border border-slate-600 bg-slate-800 text-slate-300 flex items-center gap-1.5 whitespace-nowrap">
+        <span id="actuatorDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+        <span id="actuatorText">Van keo tắt</span>
+      </div>
+      <button id="toggleSidebarBtn" title="Ẩn/Hiện Bảng Điều Khiển" class="p-2 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="flex-1 flex overflow-hidden relative">
+
+    <!-- LEFT MACHINE SELECTOR BAR (floating top-left on mobile/compact, vertical rail on desktop) -->
+    <aside class="w-56 hidden lg:flex flex-col bg-[#1a1e26]/95 border-r border-slate-700/80 z-20 shrink-0">
+      <div class="px-3 py-2.5 border-b border-slate-700/70 flex items-center justify-between">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Chọn Thiết Bị / Robot</span>
+        <span class="text-[10px] font-mono-tech text-sky-400">8 MODELS</span>
+      </div>
+      <div class="p-2 space-y-1.5 overflow-y-auto flex-1">
+        <button data-machine="glue" class="machine-btn active w-full text-left p-2.5 rounded border border-slate-700/70 bg-slate-800/40 hover:bg-slate-800 transition flex items-start gap-2.5">
+          <span class="mt-0.5 w-6 h-6 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 flex items-center justify-center text-xs font-bold shrink-0">01</span>
+          <div>
+            <div class="text-xs font-bold text-slate-100 leading-snug">Máy Bôi Keo 3 Trục XYZ</div>
+            <div class="text-[10px] text-slate-400">Allegro / Inovance PLC</div>
+          </div>
+        </button>
+        <button data-machine="scara" class="machine-btn w-full text-left p-2.5 rounded border border-slate-700/70 bg-slate-800/40 hover:bg-slate-800 transition flex items-start gap-2.5">
+          <span class="mt-0.5 w-6 h-6 rounded bg-sky-500/20 border border-sky-500/40 text-sky-300 flex items-center justify-center text-xs font-bold shrink-0">02</span>
+          <div>
+            <div class="text-xs font-bold text-slate-100 leading-snug">Robot SCARA 4 Trục</div>
+            <div class="text-[10px] text-slate-400">Epson / Yamaha Pick & Place</div>
+          </div>
+        </button>
+        <button data-machine="robot6" class="machine-btn w-full text-left p-2.5 rounded border border-slate-700/70 bg-slate-800/40 hover:bg-slate-800 transition flex items-start gap-2.5">
+          <span class="mt-0.5 w-6 h-6 rounded bg-orange-500/20 border border-orange-500/40 text-orange-300 flex items-center justify-center text-xs font-bold shrink-0">03</span>
+          <div>
+            <div class="text-xs font-bold text-slate-100 leading-snug">Robot 6 Trục Công Nghiệp</div>
+            <div class="text-[10px] text-slate-400">FANUC / KUKA / ABB</div>
+          </div>
+        </button>
+        <button data-machine="vision" class="machine-btn w-full text-left p-2.5 rounded border border-slate-700/70 bg-slate-800/40 hover:bg-slate-800 transition flex items-start gap-2.5">
+          <span class="mt-0.5 w-6 h-6 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 flex items-center justify-center text-xs font-bold shrink-0">04</span>
+          <div>
+            <div class="text-xs font-bold text-slate-100 leading-snug">Trạm Vision & Băng Tải</div>
+            <div class="text-[10px] text-slate-400">Keyence / Cognex Line</div>
+          </div>
+        </button>
+        <button data-machine="cnc" class="machine-btn w-full text-left p-2.5 rounded border border-slate-700/70 bg-slate-800/40 hover:bg-slate-800 transition flex items-start gap-2.5">
+          <span class="mt-0.5 w-6 h-6 rounded bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 flex items-center justify-center text-xs font-bold shrink-0">05</span>
+          <div>
+            <div class="text-xs font-bold text-slate-100 leading-snug">Máy Phay CNC 3 Trục</div>
+            <div class="text-[10px] text-slate-400">Haas / Fanuc Milling</div>
+          </div>
+        </button>
+        <button data-machine="press" class="machine-btn w-full text-left p-2.5 rounded border border-slate-700/70 bg-slate-800/40 hover:bg-slate-800 transition flex items-start gap-2.5">
+          <span class="mt-0.5 w-6 h-6 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 flex items-center justify-center text-xs font-bold shrink-0">06</span>
+          <div>
+            <div class="text-xs font-bold text-slate-100 leading-snug">Máy Ép Thủy Lực Tự Động</div>
+            <div class="text-[10px] text-slate-400">Komatsu / Schuler Press</div>
+          </div>
+        </button>
+        <button data-machine="laser" class="machine-btn w-full text-left p-2.5 rounded border border-slate-700/70 bg-slate-800/40 hover:bg-slate-800 transition flex items-start gap-2.5">
+          <span class="mt-0.5 w-6 h-6 rounded bg-violet-500/20 border border-violet-500/40 text-violet-300 flex items-center justify-center text-xs font-bold shrink-0">07</span>
+          <div>
+            <div class="text-xs font-bold text-slate-100 leading-snug">Máy Laser Khắc Công Nghiệp</div>
+            <div class="text-[10px] text-slate-400">Markem / Bystronic Fiber</div>
+          </div>
+        </button>
+        <button data-machine="cobot" class="machine-btn w-full text-left p-2.5 rounded border border-slate-700/70 bg-slate-800/40 hover:bg-slate-800 transition flex items-start gap-2.5">
+          <span class="mt-0.5 w-6 h-6 rounded bg-teal-500/20 border border-teal-500/40 text-teal-300 flex items-center justify-center text-xs font-bold shrink-0">08</span>
+          <div>
+            <div class="text-xs font-bold text-slate-100 leading-snug">Cobot Cộng Tác 6 Trục</div>
+            <div class="text-[10px] text-slate-400">Universal Robots UR10e</div>
+          </div>
+        </button>
+      </div>
+
+      <!-- Camera View Shortcuts -->
+      <div class="p-2.5 border-t border-slate-700/70 bg-[#15181f]">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Góc Nhìn Camera 3D</div>
+        <div class="grid grid-cols-3 gap-1">
+          <button onclick="setCameraView('iso')" class="py-1 text-[10px] font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded">ISO</button>
+          <button onclick="setCameraView('top')" class="py-1 text-[10px] font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded">TOP</button>
+          <button onclick="setCameraView('front')" class="py-1 text-[10px] font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded">FRONT</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 3D VIEWPORT -->
+    <main id="viewport" class="flex-1 relative bg-[#12161d] overflow-hidden">
+      <div id="canvasContainer" class="w-full h-full"></div>
+
+      <!-- Mobile/Tablet Top Machine Selector Strip -->
+      <div class="lg:hidden absolute top-2 left-2 right-2 flex gap-1.5 overflow-x-auto pb-1 z-10">
+        <button data-machine="glue" class="machine-btn active shrink-0 px-2.5 py-1.5 rounded text-[11px] font-bold bg-[#1a1e26]/90 border border-slate-600 backdrop-blur">1. Máy Bôi Keo XYZ</button>
+        <button data-machine="scara" class="machine-btn shrink-0 px-2.5 py-1.5 rounded text-[11px] font-bold bg-[#1a1e26]/90 border border-slate-600 backdrop-blur">2. SCARA 4 Trục</button>
+        <button data-machine="robot6" class="machine-btn shrink-0 px-2.5 py-1.5 rounded text-[11px] font-bold bg-[#1a1e26]/90 border border-slate-600 backdrop-blur">3. Robot 6 Trục</button>
+        <button data-machine="vision" class="machine-btn shrink-0 px-2.5 py-1.5 rounded text-[11px] font-bold bg-[#1a1e26]/90 border border-slate-600 backdrop-blur">4. Vision & Băng Tải</button>
+        <button data-machine="cnc" class="machine-btn shrink-0 px-2.5 py-1.5 rounded text-[11px] font-bold bg-[#1a1e26]/90 border border-slate-600 backdrop-blur">5. Phay CNC</button>
+        <button data-machine="press" class="machine-btn shrink-0 px-2.5 py-1.5 rounded text-[11px] font-bold bg-[#1a1e26]/90 border border-slate-600 backdrop-blur">6. Ép Thủy Lực</button>
+        <button data-machine="laser" class="machine-btn shrink-0 px-2.5 py-1.5 rounded text-[11px] font-bold bg-[#1a1e26]/90 border border-slate-600 backdrop-blur">7. Laser Khắc</button>
+        <button data-machine="cobot" class="machine-btn shrink-0 px-2.5 py-1.5 rounded text-[11px] font-bold bg-[#1a1e26]/90 border border-slate-600 backdrop-blur">8. Cobot UR10e</button>
+      </div>
+
+      <!-- Viewport HUD Overlay Bottom-Left -->
+      <div class="absolute bottom-3 left-3 pointer-events-none flex flex-col gap-1 z-10">
+        <div class="bg-[#15181f]/85 backdrop-blur border border-slate-700/80 rounded px-2.5 py-1 text-[10px] font-mono-tech text-slate-300 flex items-center gap-3">
+          <span>FPS: <strong id="fpsCounter" class="text-emerald-400">60</strong></span>
+          <span>Chuột trái: Xoay</span>
+          <span class="hidden sm:inline">Cuộn: Zoom</span>
+          <span class="hidden sm:inline">Chuột phải: Pan</span>
+        </div>
+        <div id="stateBanner" class="inline-flex items-center gap-2 bg-[#15181f]/85 backdrop-blur border border-slate-700/80 rounded px-2.5 py-1 text-[11px] font-semibold">
+          <span id="stateBannerDot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+          <span id="stateBannerText" class="text-amber-300">STANDBY — Sẵn sàng</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT SIDEBAR: INDUSTRIAL CONTROL PANEL (320px) -->
+    <aside id="rightSidebar" class="w-80 shrink-0 bg-[#1e222a] border-l border-slate-700/90 flex flex-col z-20 shadow-2xl">
+      <!-- Panel Header -->
+      <div class="px-3 py-2 bg-[#161920] border-b border-slate-700 flex items-center justify-between">
+        <span class="text-xs font-bold tracking-wide text-slate-200 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+          BẢNG ĐIỀU KHIỂN PLC
+        </span>
+        <span id="panelMachineTag" class="text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">XYZ-GLUE</span>
+      </div>
+
+      <!-- 4 Tabs -->
+      <div class="grid grid-cols-4 border-b border-slate-700 bg-[#181b22] text-[10px] font-bold">
+        <button data-tab="control" class="tab-btn active py-2.5 text-center transition">Điều khiển</button>
+        <button data-tab="jog" class="tab-btn py-2.5 text-center text-slate-400 hover:text-slate-200 transition">Jog & Teach</button>
+        <button data-tab="vision" class="tab-btn py-2.5 text-center text-slate-400 hover:text-slate-200 transition">Vision/Sens</button>
+        <button data-tab="io" class="tab-btn py-2.5 text-center text-slate-400 hover:text-slate-200 transition">I/O Mon</button>
+      </div>
+
+      <!-- Tab Contents -->
+      <div class="flex-1 overflow-y-auto p-3 space-y-3 text-xs">
+
+        <!-- TAB 1: ĐIỀU KHIỂN -->
+        <div id="tab-control" class="tab-pane space-y-3">
+          <!-- PLC Connection Card -->
+          <div class="bg-[#15181f] border border-slate-700/90 rounded p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-[11px] uppercase tracking-wider text-slate-300">Kết nối PLC</span>
+              <span class="flex items-center gap-1.5 text-[10px] font-mono-tech">
+                <span id="plcLed" class="w-2.5 h-2.5 rounded-full bg-emerald-500 led-pulse"></span>
+                <span id="plcStatusText" class="text-emerald-400">CONNECTED</span>
+              </span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 text-[10px] font-mono-tech text-slate-400">
+              <div class="bg-[#1e222a] px-2 py-1 rounded border border-slate-700/60">Prot: <span class="text-slate-200">Modbus TCP</span></div>
+              <div class="bg-[#1e222a] px-2 py-1 rounded border border-slate-700/60">Port: <span class="text-slate-200">502</span></div>
+              <div class="col-span-2 bg-[#1e222a] px-2 py-1 rounded border border-slate-700/60">IP: <span class="text-sky-300">192.168.1.100</span></div>
+            </div>
+            <div class="flex gap-1.5 items-center">
+              <select id="plcBrandSelect" class="flex-1 bg-[#1e222a] border border-slate-600 rounded px-2 py-1 text-[11px] text-slate-200 outline-none focus:border-sky-500">
+                <option>Inovance H5U</option>
+                <option>Siemens S7-1200</option>
+                <option>Mitsubishi FX5U</option>
+                <option>Omron NX1P2</option>
+              </select>
+              <button id="plcConnectBtn" class="px-2.5 py-1 rounded text-[11px] font-bold bg-rose-600/80 hover:bg-rose-600 border border-rose-400/40 text-white">Ngắt kết nối</button>
+            </div>
+          </div>
+
+          <!-- Physical Action Buttons -->
+          <div class="bg-[#15181f] border border-slate-700/90 rounded p-2.5 space-y-2">
+            <div class="font-bold text-[11px] uppercase tracking-wider text-slate-300">Bảng Nút Bấm Vận Hành</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btnStart" class="phys-btn py-2.5 rounded font-extrabold text-xs bg-gradient-to-b from-emerald-500 to-emerald-700 hover:from-emerald-400 hover:to-emerald-600 text-white border border-emerald-400/60 shadow-[0_3px_0_#064e3b]">
+                ▶ START
+              </button>
+              <button id="btnStop" class="phys-btn py-2.5 rounded font-extrabold text-xs bg-gradient-to-b from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white border border-amber-300/60 shadow-[0_3px_0_#7c2d12]">
+                ■ STOP
+              </button>
+              <button id="btnReset" class="phys-btn py-2 rounded font-bold text-xs bg-gradient-to-b from-sky-500 to-blue-700 hover:from-sky-400 hover:to-blue-600 text-white border border-sky-300/60 shadow-[0_3px_0_#1e3a8a]">
+                ↺ RESET
+              </button>
+              <button id="btnEstop" class="phys-btn py-2 rounded font-extrabold text-xs bg-gradient-to-b from-red-500 to-red-700 hover:from-red-400 hover:to-red-600 text-white border border-red-300/60 shadow-[0_3px_0_#7f1d1d]">
+                ⏻ E-STOP
+              </button>
+            </div>
+            <button id="btnActuator" class="phys-btn w-full py-2 rounded font-bold text-xs bg-slate-700 hover:bg-slate-600 border border-slate-500 text-slate-100 mt-1">
+              Bật/Tắt Cơ Cấu Chấp Hành (Van Keo)
+            </button>
+          </div>
+
+          <!-- Speed Control -->
+          <div class="bg-[#15181f] border border-slate-700/90 rounded p-2.5 space-y-2">
+            <div class="flex justify-between items-center">
+              <span class="font-bold text-[11px] uppercase tracking-wider text-slate-300">Tốc độ chu trình</span>
+              <span id="speedValue" class="font-mono-tech text-xs text-sky-400 font-bold">1.0x</span>
+            </div>
+            <input id="speedSlider" type="range" min="0.1" max="3.0" step="0.1" value="1.0" class="ind-slider" />
+            <div class="flex justify-between text-[10px] font-mono-tech text-slate-500">
+              <span>0.1x</span><span>1.0x</span><span>2.0x</span><span>3.0x</span>
+            </div>
+          </div>
+
+          <!-- Production Counters -->
+          <div class="bg-[#15181f] border border-slate-700/90 rounded p-2.5">
+            <div class="font-bold text-[11px] uppercase tracking-wider text-slate-300 mb-2">Bộ đếm sản xuất (Counter)</div>
+            <div class="grid grid-cols-3 gap-1.5 text-center font-mono-tech">
+              <div class="bg-[#1e222a] border border-slate-700 rounded py-1.5">
+                <div class="text-[9px] text-slate-400">TOTAL</div>
+                <div id="countTotal" class="text-sm font-bold text-white">0</div>
+              </div>
+              <div class="bg-emerald-950/40 border border-emerald-700/50 rounded py-1.5">
+                <div class="text-[9px] text-emerald-400">OK (PASS)</div>
+                <div id="countOK" class="text-sm font-bold text-emerald-300">0</div>
+              </div>
+              <div class="bg-red-950/40 border border-red-700/50 rounded py-1.5">
+                <div class="text-[9px] text-red-400">NG (FAIL)</div>
+                <div id="countNG" class="text-sm font-bold text-red-300">0</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: JOG & TEACHING -->
+        <div id="tab-jog" class="tab-pane hidden space-y-3">
+          <div class="bg-[#15181f] border border-slate-700/90 rounded p-2.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-[11px] uppercase tracking-wider text-slate-300">Điều khiển tay (Manual Jog)</span>
+              <span id="jogModeBadge" class="text-[10px] font-mono-tech text-amber-300">TỰ DO</span>
+            </div>
+            <div id="jogSlidersContainer" class="space-y-2.5">
+              <!-- Dynamically built per machine -->
+            </div>
+          </div>
+
+          <div class="bg-[#15181f] border border-slate-700/90 rounded p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-[11px] uppercase tracking-wider text-slate-300">Điểm đã dạy (Waypoints)</span>
+              <div class="flex gap-1">
+                <button id="btnSaveWaypoint" class="px-2 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-bold">+ Lưu Điểm</button>
+                <button id="btnClearWaypoints" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-[10px]">Xóa</button>
+              </div>
+            </div>
+            <div id="waypointList" class="max-h-40 overflow-y-auto space-y-1 font-mono-tech text-[10px]">
+              <div class="text-slate-500 italic py-2 text-center">Chưa có điểm nào được lưu.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: VISION & SENSOR -->
+        <div id="tab-vision" class="tab-pane hidden space-y-3">
+          <div class="bg-[#15181f] border border-slate-700/90 rounded p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-[11px] uppercase tracking-wider text-slate-300">Camera Vision Live Feed</span>
+              <span id="visionBadge" class="text-[10px] font-mono-tech font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">OK</span>
+            </div>
+            <canvas id="visionCanvas" width="276" height="170" class="w-full rounded border border-slate-600 bg-[#0b0e14]"></canvas>
+            <div class="grid grid-cols-3 gap-1 font-mono-tech text-[10px] text-center">
+              <div class="bg-[#1e222a] border border-slate-700 rounded py-1">ΔX: <span id="visDX" class="text-sky-300">+0.02</span></div>
+              <div class="bg-[#1e222a] border border-slate-700 rounded py-1">ΔY: <span id="visDY" class="text-sky-300">-0.01</span></div>
+              <div class="bg-[#1e222a] border border-slate-700 rounded py-1">Δθ: <span id="visDT" class="text-sky-300">0.08°</span></div>
+            </div>
+          </div>
+
+          <div class="bg-[#15181f] border border-slate-700/90 rounded p-2.5 space-y-2">
+            <div class="font-bold text-[11px] uppercase tracking-wider text-slate-300">Cảm biến (Optical / Proximity)</div>
+            <div id="sensorList" class="space-y-1.5">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: I/O MONITOR -->
+        <div id="tab-io" class="tab-pane hidden space-y-3">
+          <div class="bg-[#15181f] border border-slate-700/90 rounded p-2.5">
+            <div class="font-bold text-[11px] uppercase tracking-wider text-slate-300 mb-2">Ngõ vào số (Digital Inputs: DI0–DI7)</div>
+            <div id="diGrid" class="grid grid-cols-2 gap-1.5 font-mono-tech text-[10px]"></div>
+          </div>
+          <div class="bg-[#15181f] border border-slate-700/90 rounded p-2.5">
+            <div class="font-bold text-[11px] uppercase tracking-wider text-slate-300 mb-2">Ngõ ra số (Digital Outputs: DO0–DO7)</div>
+            <div id="doGrid" class="grid grid-cols-2 gap-1.5 font-mono-tech text-[10px]"></div>
+          </div>
+        </div>
+
+      </div>
+    </aside>
+  </div>
+
+  <script>
+  (function () {
+    // --- ADMIN LOGIN HANDLER (EXACT PASSWORD: 862011) ---
+    const loginModal = document.getElementById('adminLoginModal');
+    const loginCard = document.getElementById('loginCard');
+    const loginForm = document.getElementById('adminLoginForm');
+    const pwdInput = document.getElementById('adminPasswordInput');
+    const loginFeedback = document.getElementById('loginFeedback');
+
+    loginForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = pwdInput.value.trim();
+      if (val === '862011') {
+        loginFeedback.className = 'px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-2 border bg-emerald-500/20 border-emerald-500/50 text-emerald-300';
+        loginFeedback.innerHTML = '<span>✔ OK — Xác thực Admin thành công! Đang mở hệ thống...</span>';
+        loginFeedback.classList.remove('hidden');
+        setTimeout(() => {
+          loginModal.classList.add('hidden');
+          pwdInput.value = '';
+          loginFeedback.classList.add('hidden');
+        }, 450);
+      } else {
+        loginFeedback.className = 'px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-2 border bg-red-500/20 border-red-500/50 text-red-300';
+        loginFeedback.innerHTML = '<span>✖ NG — Sai mật khẩu! Vui lòng nhập lại.</span>';
+        loginFeedback.classList.remove('hidden');
+        loginCard.classList.remove('shake-ng');
+        void loginCard.offsetWidth;
+        loginCard.classList.add('shake-ng');
+        pwdInput.select();
+      }
+    });
+
+    document.getElementById('lockAdminBtn').addEventListener('click', () => {
+      if (window.stopMachine) window.stopMachine();
+      loginModal.classList.remove('hidden');
+      setTimeout(() => pwdInput.focus(), 100);
+    });
+
+    pwdInput.focus();
+  })();
+  </script>
+
+  <script>
+    /*************************************************************************
+     * VŨ HUY TÙNG AUTOMATION - 3D Factory & Robotics Simulator
+     * Full Three.js Implementation (4 Switchable Industrial Machines)
+     *************************************************************************/
+
+    // --- GLOBAL STATE ---
+    const state = {
+      activeMachine: 'glue', // 'glue' | 'scara' | 'robot6' | 'vision'
+      running: false,
+      estop: false,
+      plcConnected: true,
+      speed: 1.0,
+      actuatorOn: false,
+      totalCount: 0,
+      okCount: 0,
+      ngCount: 0,
+      manualJogOverride: false,
+      waypoints: [],
+      visionResult: { status: 'OK', dx: 0.02, dy: -0.01, dt: 0.08 },
+      sensors: [
+        { id: 'S1', name: 'Home Limit Switch', active: true, manual: false },
+        { id: 'S2', name: 'Part Present Optical', active: true, manual: false },
+        { id: 'S3', name: 'Vacuum / Air Pressure', active: true, manual: false },
+        { id: 'S4', name: 'Safety Light Curtain', active: true, manual: false }
+      ],
+      di: [false, false, false, false, false, false, false, false],
+      do: [false, false, false, false, false, false, false, false],
+      simTime: 0
+    };
+
+    const diLabels = ['Home_X/J1', 'Part_Det', 'Air_Press', 'Safe_Curt', 'E-Stop_NC', 'Start_PB', 'Stop_PB', 'Vis_Trig'];
+    const doLabels = ['Valve/Grip', 'Lamp_Grn', 'Lamp_Yel', 'Lamp_Red', 'Clamp_Sol', 'Conv_Motor', 'Pusher_NG', 'Vis_Light'];
+
+    const machineMeta = {
+      glue: {
+        title: 'Máy Bôi Keo 3 Trục XYZ (Allegro/Inovance)',
+        tag: 'XYZ-GLUE',
+        actOn: 'Phun keo (ON)',
+        actOff: 'Van keo tắt'
+      },
+      scara: {
+        title: 'Robot SCARA 4 Trục (Epson/Yamaha)',
+        tag: 'SCARA-4AX',
+        actOn: 'Hút chân không ON',
+        actOff: 'Gripper OPEN'
+      },
+      robot6: {
+        title: 'Robot 6 Trục Công Nghiệp (FANUC/KUKA/ABB)',
+        tag: 'ROBOT-6DOF',
+        actOn: 'Gripper CLOSE',
+        actOff: 'Gripper OPEN'
+      },
+      vision: {
+        title: 'Trạm Vision & Băng Tải (Keyence/Cognex)',
+        tag: 'VISION-LINE',
+        actOn: 'Pusher NG ACTIVE',
+        actOff: 'Vision SCANNING'
+      },
+      cnc: {
+        title: 'Máy Phay CNC 3 Trục (Haas / Fanuc)',
+        tag: 'CNC-MILL',
+        actOn: 'Spindle ON (12000 RPM)',
+        actOff: 'Spindle STOP'
+      },
+      press: {
+        title: 'Máy Ép Thủy Lực Tự Động (Komatsu / Schuler)',
+        tag: 'HYD-PRESS',
+        actOn: 'Hydraulic RAM DOWN',
+        actOff: 'RAM UP (Safe)'
+      },
+      laser: {
+        title: 'Máy Laser Khắc Công Nghiệp (Markem / Bystronic)',
+        tag: 'FIBER-LASER',
+        actOn: 'Laser BEAM ON',
+        actOff: 'Laser STANDBY'
+      },
+      cobot: {
+        title: 'Cobot Cộng Tác 6 Trục (Universal Robots UR10e)',
+        tag: 'COBOT-UR10E',
+        actOn: 'Soft Gripper CLOSE',
+        actOff: 'Soft Gripper OPEN'
+      }
+    };
+
+    // --- THREE.JS CORE SETUP ---
+    const container = document.getElementById('canvasContainer');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x12161d);
+    scene.fog = new THREE.FogExp2(0x12161d, 0.025);
+
+    const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+    camera.position.set(7.5, 6.2, 8.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.target.set(0, 1.4, 0);
+    controls.maxPolarAngle = Math.PI / 2 - 0.02;
+    controls.minDistance = 2.5;
+    controls.maxDistance = 22;
+
+    // Studio Lighting
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.85);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+    keyLight.position.set(8, 12, 7);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 2;
+    keyLight.shadow.camera.far = 30;
+    const d = 8;
+    keyLight.shadow.camera.left = -d;
+    keyLight.shadow.camera.right = d;
+    keyLight.shadow.camera.top = d;
+    keyLight.shadow.camera.bottom = -d;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.45);
+    rimLight.position.set(-8, 6, -8);
+    scene.add(rimLight);
+
+    // Crisp Grid Floor
+    const grid = new THREE.GridHelper(32, 32, 0x334155, 0x1e293b);
+    scene.add(grid);
+
+    const floorGeo = new THREE.PlaneGeometry(32, 32);
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x0f1319, roughness: 0.9, metalness: 0.1 });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -0.005;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // Active Machine Container
+    const machineRoot = new THREE.Group();
+    scene.add(machineRoot);
+
+    // Shared PBR Materials
+    const mats = {
+      steelDark: new THREE.MeshStandardMaterial({ color: 0x262d38, metalness: 0.65, roughness: 0.35 }),
+      chassisGray: new THREE.MeshStandardMaterial({ color: 0x3b424f, metalness: 0.35, roughness: 0.55 }),
+      aluBright: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.25 }),
+      aluAnodized: new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.75, roughness: 0.32 }),
+      chrome: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.98, roughness: 0.1 }),
+      rubber: new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.05, roughness: 0.9 }),
+      pcbGreen: new THREE.MeshStandardMaterial({ color: 0x14532d, metalness: 0.2, roughness: 0.55 }),
+      fanucOrange: new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.3, roughness: 0.35 }),
+      kukaRed: new THREE.MeshStandardMaterial({ color: 0xea580c, metalness: 0.35, roughness: 0.3 }),
+      clampBlue: new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.5, roughness: 0.35 }),
+      glueYellow: new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.15, roughness: 0.2, emissive: 0x422006, emissiveIntensity: 0.35 }),
+      safetyYellow: new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.3, roughness: 0.4 }),
+      whiteBody: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.25, roughness: 0.35 }),
+      glass: new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.28, roughness: 0.08, metalness: 0.1 })
+    };
+
+    // Helper: Clear machineRoot completely
+    function clearMachineRoot() {
+      while (machineRoot.children.length > 0) {
+        const obj = machineRoot.children[0];
+        machineRoot.remove(obj);
+      }
+      activeRig = {};
+    }
+
+    // Helper: Create LCD Canvas Texture for Machine Front Panel
+    function createLcdTexture(title, line1, line2) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0c1f33'; ctx.fillRect(0, 0, 256, 128);
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4; ctx.strokeRect(4, 4, 248, 120);
+      ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 18px monospace'; ctx.fillText(title, 16, 32);
+      ctx.fillStyle = '#4ade80'; ctx.font = '16px monospace'; ctx.fillText(line1, 16, 68);
+      ctx.fillStyle = '#facc15'; ctx.font = '15px monospace'; ctx.fillText(line2, 16, 100);
+      const tex = new THREE.CanvasTexture(c);
+      return tex;
+    }
+
+    // Helper: Create Aluminum Grid Table Texture
+    function createGridTableTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#b6c2cf'; ctx.fillRect(0, 0, 512, 512);
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2;
+      for (let i = 0; i <= 512; i += 32) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+      }
+      ctx.fillStyle = '#475569';
+      for (let x = 16; x < 512; x += 32) {
+        for (let y = 16; y < 512; y += 32) {
+          ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    // Helper: Tower Light (Red / Yellow / Green)
+    function createTowerLight() {
+      const g = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.65, 16), mats.chrome);
+      pole.position.y = 0.325; g.add(pole);
+
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.08, 16), mats.steelDark);
+      base.position.y = 0.04; g.add(base);
+
+      const greenMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, emissive: 0x22c55e, emissiveIntensity: 0.1, roughness: 0.25 });
+      const yellowMat = new THREE.MeshStandardMaterial({ color: 0xca8a04, emissive: 0xfacc15, emissiveIntensity: 0.9, roughness: 0.25 });
+      const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0xef4444, emissiveIntensity: 0.1, roughness: 0.25 });
+
+      const gSeg = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.16, 16), greenMat);
+      gSeg.position.y = 0.72; g.add(gSeg);
+      const ySeg = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.16, 16), yellowMat);
+      ySeg.position.y = 0.90; g.add(ySeg);
+      const rSeg = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.16, 16), redMat);
+      rSeg.position.y = 1.08; g.add(rSeg);
+
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.088, 0.05, 16), mats.steelDark);
+      cap.position.y = 1.18; g.add(cap);
+
+      g.userData = { greenMat, yellowMat, redMat };
+      return g;
+    }
+
+    function updateTowerLight(towerLight) {
+      if (!towerLight) return;
+      const { greenMat, yellowMat, redMat } = towerLight.userData;
+      if (state.estop) {
+        greenMat.emissiveIntensity = 0.05;
+        yellowMat.emissiveIntensity = 0.05;
+        redMat.emissiveIntensity = (Math.sin(performance.now() * 0.015) > 0) ? 1.8 : 0.1;
+      } else if (state.running) {
+        greenMat.emissiveIntensity = 1.5;
+        yellowMat.emissiveIntensity = 0.05;
+        redMat.emissiveIntensity = 0.05;
+      } else {
+        greenMat.emissiveIntensity = 0.05;
+        yellowMat.emissiveIntensity = 1.2;
+        redMat.emissiveIntensity = 0.05;
+      }
+    }
+
+    // Active Rig Object Reference
+    let activeRig = {};
+
+    // =========================================================================
+    // MACHINE 1: MÁY BÔI KEO 3 TRỤC XYZ (ALLEGRO / INOVANCE)
+    // =========================================================================
+    // Stroke paths spelling "VŨ HUY TÙNG" + border (normalized coordinates -1.4..1.4 x -0.8..0.8)
+    function buildGlueWaypoints() {
+      const strokes = [
+        // Rectangular border
+        [[-1.35,-0.82],[1.35,-0.82],[1.35,0.82],[-1.35,0.82],[-1.35,-0.82]],
+        // Row 1: V Ũ  H U Y
+        [[-1.0, 0.55], [-0.85, 0.15], [-0.7, 0.55]], // V
+        [[-0.55, 0.55], [-0.55, 0.22], [-0.45, 0.15], [-0.35, 0.22], [-0.35, 0.55]], // U
+        [[-0.5, 0.65], [-0.45, 0.7], [-0.4, 0.65]], // tilde ~
+        [[-0.05, 0.55], [-0.05, 0.15]], [[-0.05, 0.35], [0.18, 0.35]], [[0.18, 0.55], [0.18, 0.15]], // H
+        [[0.33, 0.55], [0.33, 0.22], [0.43, 0.15], [0.53, 0.22], [0.53, 0.55]], // U
+        [[0.68, 0.55], [0.8, 0.35], [0.92, 0.55]], [[0.8, 0.35], [0.8, 0.15]], // Y
+        // Row 2: T Ù N G
+        [[-0.95, -0.15], [-0.65, -0.15]], [[-0.8, -0.15], [-0.8, -0.58]], // T
+        [[-0.5, -0.15], [-0.5, -0.5], [-0.4, -0.58], [-0.3, -0.5], [-0.3, -0.15]], // U
+        [[-0.45, -0.05], [-0.35, -0.12]], // grave `
+        [[-0.1, -0.58], [-0.1, -0.15], [0.15, -0.58], [0.15, -0.15]], // N
+        [[0.62, -0.22], [0.5, -0.15], [0.36, -0.22], [0.34, -0.42], [0.42, -0.58], [0.6, -0.55], [0.62, -0.38], [0.48, -0.38]] // G
+      ];
+      const pts = [];
+      strokes.forEach((s) => {
+        for (let i = 0; i < s.length - 1; i++) {
+          const [x1, z1] = s[i];
+          const [x2, z2] = s[i + 1];
+          const dist = Math.hypot(x2 - x1, z2 - z1);
+          const steps = Math.max(2, Math.ceil(dist / 0.08));
+          for (let k = 0; k <= steps; k++) {
+            const t = k / steps;
+            pts.push({
+              x: x1 + (x2 - x1) * t,
+              z: z1 + (z2 - z1) * t,
+              y: 0.0,
+              dispense: k > 0
+            });
+          }
+        }
+        // Lift Z between strokes
+        const last = s[s.length - 1];
+        pts.push({ x: last[0], z: last[1], y: 0.35, dispense: false });
+      });
+      return pts;
+    }
+
+    function buildGlueMachine() {
+      const root = new THREE.Group();
+
+      // Heavy Steel Base Chassis
+      const base = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.15, 3.6), mats.chassisGray);
+      base.position.y = 0.575; base.castShadow = true; base.receiveShadow = true;
+      root.add(base);
+
+      // Front Operator Panel (sloped face)
+      const panelGroup = new THREE.Group();
+      panelGroup.position.set(0, 0.72, 1.83);
+      panelGroup.rotation.x = -0.18;
+      const panelPlate = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.65, 0.08), mats.steelDark);
+      panelGroup.add(panelPlate);
+
+      // Mini LCD Screen
+      const lcd = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.1, 0.48),
+        new THREE.MeshBasicMaterial({ map: createLcdTexture('INOVANCE H5U', 'MODE: AUTO XYZ', 'VŨ HUY TÙNG') })
+      );
+      lcd.position.set(-1.15, 0, 0.045);
+      panelGroup.add(lcd);
+
+      // Physical pushbuttons on front panel
+      const btnColors = [0x22c55e, 0xf59e0b, 0x0ea5e9];
+      btnColors.forEach((col, idx) => {
+        const btn = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.1, 0.11, 0.08, 20),
+          new THREE.MeshStandardMaterial({ color: col, roughness: 0.3, emissive: col, emissiveIntensity: 0.2 })
+        );
+        btn.rotation.x = Math.PI / 2;
+        btn.position.set(0.2 + idx * 0.38, 0, 0.06);
+        panelGroup.add(btn);
+      });
+
+      // Red Mushroom E-Stop
+      const estopBase = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.05, 20), mats.safetyYellow);
+      estopBase.rotation.x = Math.PI / 2; estopBase.position.set(1.45, 0, 0.05); panelGroup.add(estopBase);
+      const estopCap = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.1, 0.1, 20), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.25 }));
+      estopCap.rotation.x = Math.PI / 2; estopCap.position.set(1.45, 0, 0.1); panelGroup.add(estopCap);
+      root.add(panelGroup);
+
+      // Rubber leveling feet
+      [[-1.9, -1.5], [1.9, -1.5], [-1.9, 1.5], [1.9, 1.5]].forEach(([fx, fz]) => {
+        const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 0.12, 16), mats.rubber);
+        foot.position.set(fx, 0.06, fz); root.add(foot);
+      });
+
+      // Machined Aluminum Grid Worktable
+      const table = new THREE.Mesh(
+        new THREE.BoxGeometry(3.4, 0.14, 2.5),
+        new THREE.MeshStandardMaterial({ map: createGridTableTexture(), metalness: 0.65, roughness: 0.3 })
+      );
+      table.position.set(0, 1.22, 0.05); table.receiveShadow = true; table.castShadow = true;
+      root.add(table);
+
+      // PCB / Plate held by Blue Pneumatic Clamp
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.04, 1.85), mats.pcbGreen);
+      plate.position.set(0, 1.31, 0.05); plate.receiveShadow = true;
+      root.add(plate);
+
+      const clampBar = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.12, 0.45), mats.clampBlue);
+      clampBar.position.set(0, 1.35, 1.05); root.add(clampBar);
+
+      // Glue Trail Group
+      const glueTrailGroup = new THREE.Group();
+      glueTrailGroup.position.set(0, 1.335, 0.05);
+      root.add(glueTrailGroup);
+
+      // Gantry Upright Columns
+      const colGeo = new THREE.BoxGeometry(0.28, 2.6, 0.38);
+      const colL = new THREE.Mesh(colGeo, mats.aluBright);
+      colL.position.set(-1.95, 2.45, -0.35); colL.castShadow = true; root.add(colL);
+      const colR = new THREE.Mesh(colGeo, mats.aluBright);
+      colR.position.set(1.95, 2.45, -0.35); colR.castShadow = true; root.add(colR);
+
+      // Top Tower Light
+      const towerLight = createTowerLight();
+      towerLight.position.set(1.95, 3.75, -0.35);
+      root.add(towerLight);
+
+      // Y-Rail (Moving Gantry Bridge along Z)
+      const bridgeGroup = new THREE.Group();
+      bridgeGroup.position.set(0, 3.15, 0.05);
+      const xBeam = new THREE.Mesh(new THREE.BoxGeometry(4.18, 0.34, 0.34), mats.aluBright);
+      xBeam.castShadow = true; bridgeGroup.add(xBeam);
+      const servoX = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.4), mats.steelDark);
+      servoX.position.set(-2.22, 0, 0); bridgeGroup.add(servoX);
+
+      // X-Carriage + Z-Actuator Column
+      const carriageGroup = new THREE.Group();
+      carriageGroup.position.set(0, 0, 0.22);
+      const xPlate = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, 0.14), mats.steelDark);
+      carriageGroup.add(xPlate);
+      const zHousing = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.25, 0.22), mats.aluAnodized);
+      zHousing.position.set(0, -0.15, 0.16); carriageGroup.add(zHousing);
+
+      // Z-Moving Head
+      const zHeadGroup = new THREE.Group();
+      zHeadGroup.position.set(0, -0.8, 0.26);
+
+      // Syringe Barrel & Needle
+      const syringe = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.85, 20), mats.whiteBody);
+      syringe.position.y = -0.15; syringe.castShadow = true; zHeadGroup.add(syringe);
+      const needle = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.028, 0.32, 12), mats.chrome);
+      needle.position.y = -0.72; zHeadGroup.add(needle);
+
+      // Glue Glow Tip
+      const glueTipMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 0 });
+      const glueTip = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 12), glueTipMat);
+      glueTip.position.y = -0.89; zHeadGroup.add(glueTip);
+
+      // Side-mounted Vision Camera + Ring Light
+      const camBox = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.24, 0.18), mats.steelDark);
+      camBox.position.set(0.28, -0.2, 0); zHeadGroup.add(camBox);
+      const ringLight = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.02, 10, 20), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      ringLight.rotation.x = Math.PI / 2; ringLight.position.set(0.28, -0.34, 0); zHeadGroup.add(ringLight);
+
+      carriageGroup.add(zHeadGroup);
+      bridgeGroup.add(carriageGroup);
+      root.add(bridgeGroup);
+
+      machineRoot.add(root);
+
+      activeRig = {
+        type: 'glue',
+        towerLight,
+        bridgeGroup,
+        carriageGroup,
+        zHeadGroup,
+        glueTrailGroup,
+        glueTipMat,
+        waypoints: buildGlueWaypoints(),
+        wpIndex: 0,
+        lastDotPos: null,
+        axes: { x: 0, y: 0, z: 0.35 }
+      };
+      setCameraView('iso');
+    }
+
+    // =========================================================================
+    // MACHINE 2: ROBOT SCARA 4 TRỤC (EPSON / YAMAHA)
+    // =========================================================================
+    function buildScaraMachine() {
+      const root = new THREE.Group();
+
+      // Worktable
+      const table = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.2, 3.6), mats.steelDark);
+      table.position.y = 0.9; table.castShadow = true; table.receiveShadow = true; root.add(table);
+      [[-2.5,-1.5],[2.5,-1.5],[-2.5,1.5],[2.5,1.5]].forEach(([x,z]) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.9, 0.18), mats.aluAnodized);
+        leg.position.set(x, 0.45, z); root.add(leg);
+      });
+
+      // SCARA Pedestal Base
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, 0.95, 24), mats.whiteBody);
+      base.position.set(0, 1.475, -0.75); base.castShadow = true; root.add(base);
+
+      // Shoulder (J1 Pivot)
+      const j1Group = new THREE.Group();
+      j1Group.position.set(0, 1.95, -0.75);
+      const link1 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.28, 0.42), mats.whiteBody);
+      link1.position.set(0.65, 0.14, 0); link1.castShadow = true; j1Group.add(link1);
+      const j1Cap = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.34, 20), mats.clampBlue);
+      j1Cap.position.set(0, 0.17, 0); j1Group.add(j1Cap);
+
+      // Forearm (J2 Pivot)
+      const j2Group = new THREE.Group();
+      j2Group.position.set(1.3, 0.28, 0);
+      const link2 = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.24, 0.34), mats.whiteBody);
+      link2.position.set(0.55, 0.12, 0); link2.castShadow = true; j2Group.add(link2);
+
+      // Z Ball-screw Shaft + R-axis Vacuum Suction Gripper
+      const zShaftGroup = new THREE.Group();
+      zShaftGroup.position.set(1.12, 0.12, 0);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.3, 16), mats.chrome);
+      shaft.position.y = -0.3; zShaftGroup.add(shaft);
+      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.12, 16), mats.rubber);
+      nozzle.position.y = -0.95; zShaftGroup.add(nozzle);
+
+      // Carried chip mesh
+      const heldChip = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.28), mats.clampBlue);
+      heldChip.position.y = -1.03; heldChip.visible = false; zShaftGroup.add(heldChip);
+
+      j2Group.add(zShaftGroup);
+      j1Group.add(j2Group);
+      root.add(j1Group);
+
+      // Left Tray (Input Feeder) & Right Tray (Output Pallet)
+      const trayGeo = new THREE.BoxGeometry(1.3, 0.06, 1.3);
+      const trayL = new THREE.Mesh(trayGeo, mats.aluBright);
+      trayL.position.set(-1.6, 1.03, 0.45); trayL.receiveShadow = true; root.add(trayL);
+      const trayR = new THREE.Mesh(trayGeo, mats.aluBright);
+      trayR.position.set(1.6, 1.03, 0.45); trayR.receiveShadow = true; root.add(trayR);
+
+      // Components on trays
+      const chipGeo = new THREE.BoxGeometry(0.28, 0.08, 0.28);
+      for (let i = 0; i < 4; i++) {
+        const c = new THREE.Mesh(chipGeo, mats.clampBlue);
+        c.position.set(-1.6 + (i % 2 === 0 ? -0.3 : 0.3), 1.1, 0.45 + (i < 2 ? -0.3 : 0.3));
+        root.add(c);
+      }
+
+      const towerLight = createTowerLight();
+      towerLight.position.set(-2.5, 1.0, -1.5);
+      root.add(towerLight);
+
+      machineRoot.add(root);
+
+      activeRig = {
+        type: 'scara',
+        towerLight,
+        j1Group, j2Group, zShaftGroup, heldChip,
+        axes: { j1: 25, j2: -45, z: 0.1, r: 0 }
+      };
+      setCameraView('iso');
+    }
+
+    // =========================================================================
+    // MACHINE 3: ROBOT 6 TRỤC CÔNG NGHIỆP (FANUC / KUKA / ABB)
+    // =========================================================================
+    function buildRobot6Machine() {
+      const root = new THREE.Group();
+
+      // Safety Perimeter Posts
+      const postPositions = [[-3.2,-2.6],[3.2,-2.6],[-3.2,2.6],[3.2,2.6]];
+      postPositions.forEach(([x,z]) => {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.4, 0.1), mats.safetyYellow);
+        p.position.set(x, 0.7, z); root.add(p);
+      });
+
+      // Heavy Industrial Base
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.78, 0.65, 24), mats.steelDark);
+      base.position.y = 0.325; base.castShadow = true; root.add(base);
+
+      // J1 Turret
+      const j1 = new THREE.Group();
+      j1.position.y = 0.65;
+      const turret = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.55, 0.95), mats.fanucOrange);
+      turret.position.y = 0.275; turret.castShadow = true; j1.add(turret);
+
+      // J2 Lower Arm
+      const j2 = new THREE.Group();
+      j2.position.set(0, 0.55, 0.25);
+      const lowerArm = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.85, 0.38), mats.fanucOrange);
+      lowerArm.position.y = 0.92; lowerArm.castShadow = true; j2.add(lowerArm);
+
+      // J3 Elbow / Upper Arm
+      const j3 = new THREE.Group();
+      j3.position.set(0, 1.85, 0);
+      const elbow = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.5, 20), mats.steelDark);
+      elbow.rotation.z = Math.PI / 2; j3.add(elbow);
+      const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.32, 1.65), mats.fanucOrange);
+      upperArm.position.set(0, 0, 0.8); upperArm.castShadow = true; j3.add(upperArm);
+
+      // J4-J6 Wrist & Dual-Jaw Parallel Pneumatic Gripper
+      const j4 = new THREE.Group();
+      j4.position.set(0, 0, 1.65);
+      const j5 = new THREE.Group();
+      const wristBall = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.28, 16), mats.steelDark);
+      wristBall.rotation.x = Math.PI / 2; j5.add(wristBall);
+
+      const j6 = new THREE.Group();
+      j6.position.z = 0.22;
+      const jawL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.24, 0.36), mats.aluBright);
+      jawL.position.set(-0.16, 0, 0.18); j6.add(jawL);
+      const jawR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.24, 0.36), mats.aluBright);
+      jawR.position.set(0.16, 0, 0.18); j6.add(jawR);
+
+      const carriedBox = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 0.26), mats.clampBlue);
+      carriedBox.position.set(0, 0, 0.22); carriedBox.visible = false; j6.add(carriedBox);
+
+      j5.add(j6); j4.add(j5); j3.add(j4); j2.add(j3); j1.add(j2);
+      root.add(j1);
+
+      // Infeed Station & Pallet Table
+      const infeed = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.75, 1.4), mats.steelDark);
+      infeed.position.set(-2.0, 0.375, 1.4); infeed.castShadow = true; root.add(infeed);
+      const boxSample = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 0.35), mats.clampBlue);
+      boxSample.position.set(-2.0, 0.925, 1.4); root.add(boxSample);
+
+      const pallet = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.18, 1.5), mats.aluAnodized);
+      pallet.position.set(2.0, 0.09, 1.4); pallet.receiveShadow = true; root.add(pallet);
+
+      const towerLight = createTowerLight();
+      towerLight.position.set(-2.6, 0, -2.0);
+      root.add(towerLight);
+
+      machineRoot.add(root);
+
+      activeRig = {
+        type: 'robot6',
+        towerLight,
+        j1, j2, j3, j4, j5, j6, jawL, jawR, carriedBox,
+        axes: { j1: 0, j2: -15, j3: 30, j4: 0, j5: 25, j6: 0 }
+      };
+      setCameraView('iso');
+    }
+
+    // =========================================================================
+    // MACHINE 4: TRẠM VISION & BĂNG TẢI (KEYENCE / COGNEX)
+    // =========================================================================
+    function buildVisionMachine() {
+      const root = new THREE.Group();
+
+      // Anodized Aluminum Conveyor Frame
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.28, 1.65), mats.aluAnodized);
+      frame.position.y = 1.0; frame.castShadow = true; root.add(frame);
+      // Legs
+      [[-2.8,-0.7],[2.8,-0.7],[-2.8,0.7],[2.8,0.7]].forEach(([x,z]) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.0, 0.14), mats.aluBright);
+        leg.position.set(x, 0.5, z); root.add(leg);
+      });
+      // Conveyor Belt
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.06, 1.32), mats.rubber);
+      belt.position.y = 1.15; belt.receiveShadow = true; root.add(belt);
+      // Side Guide Rails
+      [-0.7, 0.7].forEach((z) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.12, 0.06), mats.aluBright);
+        rail.position.set(0, 1.24, z); root.add(rail);
+      });
+
+      // Overhead Stainless Steel Camera Gantry
+      const archL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.9, 0.16), mats.chrome);
+      archL.position.set(0, 2.0, -0.95); root.add(archL);
+      const archR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.9, 0.16), mats.chrome);
+      archR.position.set(0, 2.0, 0.95); root.add(archR);
+      const archTop = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 2.1), mats.chrome);
+      archTop.position.set(0, 2.9, 0); root.add(archTop);
+
+      // Keyence/Cognex Smart Camera + Ring Light Cone
+      const camHead = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.42, 0.35), mats.steelDark);
+      camHead.position.set(0, 2.6, 0); root.add(camHead);
+      const ringLightMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      const ringLight = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.035, 12, 24), ringLightMat);
+      ringLight.rotation.x = Math.PI / 2; ringLight.position.set(0, 2.38, 0); root.add(ringLight);
+
+      const lightConeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false });
+      const lightCone = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.2, 24, 1, true), lightConeMat);
+      lightCone.position.set(0, 1.78, 0); root.add(lightCone);
+
+      // Pneumatic Pusher Arm & Side Reject Bin
+      const pusherArm = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.9), mats.clampBlue);
+      pusherArm.position.set(1.5, 1.28, -1.0); root.add(pusherArm);
+      const rejectBin = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.65, 1.1), new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.5 }));
+      rejectBin.position.set(1.5, 0.325, 1.45); root.add(rejectBin);
+
+      // Traveling Workpiece PCBs
+      const items = [];
+      for (let i = 0; i < 4; i++) {
+        const pcb = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.06, 0.65), mats.pcbGreen.clone());
+        pcb.position.set(-2.8 + i * 1.85, 1.22, 0);
+        pcb.castShadow = true;
+        pcb.userData = { scanned: false, isNG: false, pushed: false };
+        root.add(pcb);
+        items.push(pcb);
+      }
+
+      const towerLight = createTowerLight();
+      towerLight.position.set(-2.8, 1.14, -0.8);
+      root.add(towerLight);
+
+      machineRoot.add(root);
+
+      activeRig = {
+        type: 'vision',
+        towerLight,
+        ringLightMat,
+        lightConeMat,
+        pusherArm,
+        items,
+        beltSpeed: 1.0,
+        axes: { speed: 1.0, pos: 0 }
+      };
+      setCameraView('iso');
+    }
+
+    // =========================================================================
+    // MACHINE 5: MÁY PHAY CNC 3 TRỤC (HAAS / FANUC)
+    // =========================================================================
+    function buildCncMachine() {
+      const root = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.0, 3.2), mats.steelDark);
+      base.position.y = 0.5; base.castShadow = true; base.receiveShadow = true; root.add(base);
+
+      // Enclosure walls
+      const wallL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.8, 3.0), mats.whiteBody);
+      wallL.position.set(-2.0, 2.4, 0); root.add(wallL);
+      const wallR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.8, 3.0), mats.whiteBody);
+      wallR.position.set(2.0, 2.4, 0); root.add(wallR);
+      const wallB = new THREE.Mesh(new THREE.BoxGeometry(4.18, 2.8, 0.2), mats.steelDark);
+      wallB.position.set(0, 2.4, -1.4); root.add(wallB);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.2, 3.2), mats.chassisGray);
+      roof.position.set(0, 3.85, 0); root.add(roof);
+
+      // Sliding translucent safety door
+      const door = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.2, 0.06), mats.glass);
+      door.position.set(0, 2.2, 1.48); root.add(door);
+
+      // Movable X-Y T-slot table
+      const tableGroup = new THREE.Group();
+      tableGroup.position.set(0, 1.15, 0);
+      const tableMesh = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.16, 1.4), mats.aluBright);
+      tableMesh.castShadow = true; tableGroup.add(tableMesh);
+      const workpiece = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.26, 0.8), mats.aluAnodized);
+      workpiece.position.y = 0.21; workpiece.castShadow = true; tableGroup.add(workpiece);
+      root.add(tableGroup);
+
+      // Vertical Milling Spindle (Z-axis)
+      const spindleGroup = new THREE.Group();
+      spindleGroup.position.set(0, 2.45, 0);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.9, 0.9), mats.chassisGray);
+      head.position.y = 0.35; spindleGroup.add(head);
+      const chuck = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.35, 20), mats.steelDark);
+      chuck.position.y = -0.22; spindleGroup.add(chuck);
+      const endmill = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.55, 16), mats.chrome);
+      endmill.position.y = -0.62; spindleGroup.add(endmill);
+      const coolantTip = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      coolantTip.position.set(0.25, -0.45, 0); spindleGroup.add(coolantTip);
+      root.add(spindleGroup);
+
+      const towerLight = createTowerLight();
+      towerLight.position.set(1.9, 3.95, 1.2);
+      root.add(towerLight);
+
+      machineRoot.add(root);
+      activeRig = {
+        type: 'cnc', towerLight, tableGroup, spindleGroup, endmill,
+        axes: { x: 0, y: 0, z: 0.4 }
+      };
+      setCameraView('iso');
+    }
+
+    // =========================================================================
+    // MACHINE 6: MÁY ÉP THỦY LỰC TỰ ĐỘNG (KOMATSU / SCHULER)
+    // =========================================================================
+    function buildPressMachine() {
+      const root = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.9, 2.8), mats.steelDark);
+      base.position.y = 0.45; base.castShadow = true; base.receiveShadow = true; root.add(base);
+
+      // 4 Chrome Guide Columns
+      [[-1.3,-1.0],[1.3,-1.0],[-1.3,1.0],[1.3,1.0]].forEach(([x,z]) => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 3.4, 20), mats.chrome);
+        col.position.set(x, 2.6, z); col.castShadow = true; root.add(col);
+      });
+
+      // Top Crown & Hydraulic Cylinder
+      const crown = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.75, 2.8), mats.clampBlue);
+      crown.position.y = 4.2; crown.castShadow = true; root.add(crown);
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.2, 24), mats.steelDark);
+      cyl.position.y = 5.0; root.add(cyl);
+
+      // Lower Bolster Plate & Blank
+      const bolster = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.25, 1.8), mats.aluBright);
+      bolster.position.y = 1.02; root.add(bolster);
+      const blank = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.18, 1.0), mats.fanucOrange);
+      blank.position.y = 1.24; root.add(blank);
+
+      // Moving Upper Ram / Die
+      const ramGroup = new THREE.Group();
+      ramGroup.position.y = 2.95;
+      const ram = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.42, 2.2), mats.safetyYellow);
+      ram.castShadow = true; ramGroup.add(ram);
+      const upperDie = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.35, 1.1), mats.steelDark);
+      upperDie.position.y = -0.35; ramGroup.add(upperDie);
+      const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.6, 20), mats.chrome);
+      piston.position.y = 0.9; ramGroup.add(piston);
+      root.add(ramGroup);
+
+      // Dual-hand safety control stand
+      const stand = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.1, 0.2), mats.steelDark);
+      stand.position.set(0, 0.55, 2.1); root.add(stand);
+      const consoleBox = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.16, 0.45), mats.chassisGray);
+      consoleBox.position.set(0, 1.12, 2.1); root.add(consoleBox);
+
+      const towerLight = createTowerLight();
+      towerLight.position.set(1.5, 4.55, 1.1);
+      root.add(towerLight);
+
+      machineRoot.add(root);
+      activeRig = {
+        type: 'press', towerLight, ramGroup, blank,
+        axes: { ram: 0.95 }
+      };
+      setCameraView('iso');
+    }
+
+    // =========================================================================
+    // MACHINE 7: MÁY LASER KHẮC CÔNG NGHIỆP (MARKEM / BYSTRONIC)
+    // =========================================================================
+    function buildLaserMachine() {
+      const root = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.95, 2.8), mats.chassisGray);
+      base.position.y = 0.475; base.castShadow = true; root.add(base);
+
+      // Cabin with smoked amber laser safety window
+      const amberGlass = new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.38, roughness: 0.1 });
+      const cabinBack = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.5, 0.18), mats.steelDark);
+      cabinBack.position.set(0, 2.2, -1.15); root.add(cabinBack);
+      const frontWin = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.9, 0.06), amberGlass);
+      frontWin.position.set(0, 2.15, 1.25); root.add(frontWin);
+
+      // Z-Axis Column & Galvo Scanner Head
+      const zCol = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.4, 0.35), mats.aluBright);
+      zCol.position.set(0, 2.2, -0.75); root.add(zCol);
+      const galvoGroup = new THREE.Group();
+      galvoGroup.position.set(0, 2.65, -0.1);
+      const galvoBox = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.48, 0.95), mats.steelDark);
+      galvoGroup.add(galvoBox);
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.18, 20), mats.chrome);
+      lens.position.set(0, -0.3, 0.25); galvoGroup.add(lens);
+
+      // Laser Beam
+      const beamMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.0 });
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.35, 8), beamMat);
+      beam.position.set(0, -1.02, 0.25); galvoGroup.add(beam);
+      root.add(galvoGroup);
+
+      // Metal Nameplate
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 1.0), mats.aluBright);
+      plate.position.set(0, 0.98, 0.15); root.add(plate);
+
+      const towerLight = createTowerLight();
+      towerLight.position.set(1.5, 3.45, -1.1);
+      root.add(towerLight);
+
+      machineRoot.add(root);
+      activeRig = {
+        type: 'laser', towerLight, galvoGroup, beamMat,
+        axes: { z: 0.5, x: 0 }
+      };
+      setCameraView('iso');
+    }
+
+    // =========================================================================
+    // MACHINE 8: ROBOT CỘNG TÁC COBOT 6 TRỤC (UNIVERSAL ROBOTS UR10E)
+    // =========================================================================
+    function buildCobotMachine() {
+      const root = new THREE.Group();
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 0.9, 24), mats.steelDark);
+      ped.position.y = 0.45; ped.castShadow = true; root.add(ped);
+
+      const cyanCap = new THREE.MeshStandardMaterial({ color: 0x06b6d4, metalness: 0.4, roughness: 0.3, emissive: 0x0891b2, emissiveIntensity: 0.25 });
+
+      const j1 = new THREE.Group(); j1.position.y = 0.9;
+      const baseRing = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.35, 24), mats.whiteBody);
+      baseRing.position.y = 0.175; j1.add(baseRing);
+      const cap1 = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.08, 24), cyanCap);
+      cap1.position.y = 0.35; j1.add(cap1);
+
+      const j2 = new THREE.Group(); j2.position.set(0, 0.5, 0);
+      const arm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.55, 20), mats.whiteBody);
+      arm1.position.y = 0.775; arm1.castShadow = true; j2.add(arm1);
+
+      const j3 = new THREE.Group(); j3.position.set(0, 1.55, 0);
+      const elbow = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.34, 20), cyanCap);
+      elbow.rotation.z = Math.PI / 2; j3.add(elbow);
+      const arm2 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.35, 20), mats.whiteBody);
+      arm2.rotation.x = Math.PI / 2; arm2.position.z = 0.675; arm2.castShadow = true; j3.add(arm2);
+
+      const j4 = new THREE.Group(); j4.position.set(0, 0, 1.35);
+      const j5 = new THREE.Group();
+      const wristCap = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.24, 20), cyanCap);
+      wristCap.rotation.x = Math.PI / 2; j5.add(wristCap);
+      const j6 = new THREE.Group(); j6.position.z = 0.2;
+      const gripper = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.22), mats.steelDark);
+      j6.add(gripper);
+
+      j5.add(j6); j4.add(j5); j3.add(j4); j2.add(j3); j1.add(j2);
+      root.add(j1);
+
+      const towerLight = createTowerLight();
+      towerLight.position.set(-1.6, 0, -1.2);
+      root.add(towerLight);
+
+      machineRoot.add(root);
+      activeRig = {
+        type: 'cobot', towerLight, j1, j2, j3, j4, j5, j6,
+        axes: { j1: 15, j2: -20, j3: 35, j4: 0, j5: 25, j6: 0 }
+      };
+      setCameraView('iso');
+    }
+    function setCameraView(view) {
+      const y = state.activeMachine === 'press' ? 2.4 : 1.4;
+      const p = { iso: [7.5, 6.2, 8.5], top: [0, 12, 0.01], front: [0, 3, 11] }[view];
+      camera.position.set(p[0], p[1], p[2]);
+      controls.target.set(0, y, 0);
+      controls.update();
+    }
+
+    // --- SWITCH MACHINE ---
+    function switchMachine(machineKey) {
+      state.activeMachine = machineKey;
+      state.running = false;
+      state.actuatorOn = false;
+      state.manualJogOverride = false;
+      state.simTime = 0;
+      clearMachineRoot();
+
+      if (machineKey === 'glue') buildGlueMachine();
+      else if (machineKey === 'scara') buildScaraMachine();
+      else if (machineKey === 'robot6') buildRobot6Machine();
+      else if (machineKey === 'vision') buildVisionMachine();
+      else if (machineKey === 'cnc') buildCncMachine();
+      else if (machineKey === 'press') buildPressMachine();
+      else if (machineKey === 'laser') buildLaserMachine();
+      else if (machineKey === 'cobot') buildCobotMachine();
+      document.querySelectorAll('.machine-btn').forEach(b => b.classList.toggle('active', b.dataset.machine === machineKey));
+      const meta = machineMeta[machineKey];
+      document.getElementById('activeMachineSubtitle').textContent = meta.title;
+      document.getElementById('panelMachineTag').textContent = meta.tag;
+      document.getElementById('btnActuator').textContent = `Bật/Tắt Cơ Cấu (${meta.actOn})`;
+
+      rebuildJogSliders();
+      updateStatusUI();
+    }
+
+    // --- UI: JOG SLIDERS ---
+    function rebuildJogSliders() {
+      const box = document.getElementById('jogSlidersContainer');
+      box.innerHTML = '';
+      document.getElementById('jogModeBadge').textContent = 'TỰ DO';
+      let defs;
+      if (state.activeMachine === 'glue') {
+        defs = [
+          { key: 'x', label: 'Trục X', min: -1.35, max: 1.35, step: 0.05, val: 0 },
+          { key: 'z', label: 'Trục Y', min: -0.8, max: 0.8, step: 0.05, val: 0 },
+          { key: 'y', label: 'Trục Z', min: 0, max: 0.35, step: 0.01, val: 0.35 }
+        ];
+      } else if (state.activeMachine === 'scara') {
+        defs = [
+          { key: 'j1', label: 'J1 (°)', min: -90, max: 90, step: 1, val: 25 },
+          { key: 'j2', label: 'J2 (°)', min: -120, max: 120, step: 1, val: -45 },
+          { key: 'z', label: 'Z hạ', min: 0, max: 0.4, step: 0.01, val: 0.1 },
+          { key: 'r', label: 'R (°)', min: 0, max: 360, step: 1, val: 0 }
+        ];
+      } else if (state.activeMachine === 'robot6' || state.activeMachine === 'cobot') {
+        defs = [
+          { key: 'j1', label: 'J1 Base (°)', min: -150, max: 150, step: 1, val: 0 },
+          { key: 'j2', label: 'J2 Lower (°)', min: -75, max: 75, step: 1, val: -15 },
+          { key: 'j3', label: 'J3 Elbow (°)', min: -60, max: 120, step: 1, val: 30 },
+          { key: 'j4', label: 'J4 Roll (°)', min: -180, max: 180, step: 1, val: 0 },
+          { key: 'j5', label: 'J5 Pitch (°)', min: -90, max: 90, step: 1, val: 25 },
+          { key: 'j6', label: 'J6 Wrist (°)', min: -180, max: 180, step: 1, val: 0 }
+        ];
+      } else if (state.activeMachine === 'cnc') {
+        defs = [
+          { key: 'x', label: 'Table X', min: -0.7, max: 0.7, step: 0.05, val: 0 },
+          { key: 'y', label: 'Table Y', min: -0.4, max: 0.4, step: 0.05, val: 0 },
+          { key: 'z', label: 'Spindle Z', min: 0, max: 0.8, step: 0.02, val: 0.4 }
+        ];
+      } else if (state.activeMachine === 'press') {
+        defs = [
+          { key: 'ram', label: 'Ram Height', min: 0, max: 1.0, step: 0.02, val: 0.95 }
+        ];
+      } else if (state.activeMachine === 'laser') {
+        defs = [
+          { key: 'z', label: 'Focus Z', min: 0, max: 0.8, step: 0.02, val: 0.5 },
+          { key: 'x', label: 'Beam X', min: -0.6, max: 0.6, step: 0.05, val: 0 }
+        ];
+      } else {
+        defs = [
+          { key: 'speed', label: 'Tốc độ băng tải (x)', min: 0.2, max: 3.0, step: 0.1, val: 1.0 }
+        ];
+      }
+
+      defs.forEach(d => {
+        const row = document.createElement('div');
+        row.innerHTML = `
+          <div class="flex justify-between text-[11px] font-mono-tech mb-1">
+            <span class="text-slate-300">${d.label}</span>
+            <span id="jogVal-${d.key}" class="text-sky-300 font-bold">${d.val}</span>
+          </div>
+          <input type="range" min="${d.min}" max="${d.max}" step="${d.step}" value="${d.val}" data-jog="${d.key}" class="ind-slider" />
+        `;
+        row.querySelector('input').addEventListener('input', (e) => {
+          const v = parseFloat(e.target.value);
+          state.manualJogOverride = true;
+          document.getElementById('jogModeBadge').textContent = 'MANUAL JOG';
+          document.getElementById(`jogVal-${d.key}`).textContent = v.toFixed(d.step < 1 ? 2 : 0);
+          if (activeRig.axes) activeRig.axes[d.key] = v;
+        });
+        box.appendChild(row);
+      });
+    }
+
+    // --- UI: STATUS & AXIS CHIPS ---
+    function updateStatusUI() {
+      const meta = machineMeta[state.activeMachine];
+      const actText = state.actuatorOn ? meta.actOn : meta.actOff;
+      document.getElementById('actuatorText').textContent = actText;
+      const dot = document.getElementById('actuatorDot');
+      dot.className = 'w-2 h-2 rounded-full ' + (state.actuatorOn ? 'bg-amber-400 shadow-[0_0_8px_#facc15]' : 'bg-slate-500');
+
+      const bannerDot = document.getElementById('stateBannerDot');
+      const bannerText = document.getElementById('stateBannerText');
+      if (state.estop) {
+        bannerDot.className = 'w-2.5 h-2.5 rounded-full bg-red-500 animate-ping';
+        bannerText.className = 'text-red-400 font-bold';
+        bannerText.textContent = 'EMERGENCY STOP ACTIVE!';
+      } else if (state.running) {
+        bannerDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+        bannerText.className = 'text-emerald-300';
+        bannerText.textContent = 'AUTO RUNNING — Đang chạy chu trình';
+      } else {
+        bannerDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+        bannerText.className = 'text-amber-300';
+        bannerText.textContent = 'STANDBY — Sẵn sàng';
+      }
+
+      document.getElementById('countTotal').textContent = state.totalCount;
+      document.getElementById('countOK').textContent = state.okCount;
+      document.getElementById('countNG').textContent = state.ngCount;
+    }
+
+    function updateAxisChips() {
+      const c = document.getElementById('axisChipsContainer');
+      if (!activeRig.axes) return;
+      let chips = [];
+      if (activeRig.type === 'glue') {
+        chips = [
+          ['X', (activeRig.axes.x * 100 + 150).toFixed(1)],
+          ['Y', (activeRig.axes.z * 100 + 100).toFixed(1)],
+          ['Z', (activeRig.axes.y * 100).toFixed(1)]
+        ];
+      } else if (activeRig.type === 'scara') {
+        const a = activeRig.axes;
+        chips = [['J1', a.j1.toFixed(0) + '°'], ['J2', a.j2.toFixed(0) + '°'], ['Z', a.z.toFixed(2)], ['R', a.r.toFixed(0) + '°']];
+      } else if (activeRig.type === 'robot6' || activeRig.type === 'cobot') {
+        chips = ['j1','j2','j3','j4','j5','j6'].map((k,i) => [`J${i+1}`, activeRig.axes[k].toFixed(0) + '°']);
+      } else if (activeRig.type === 'cnc') {
+        chips = [['X', activeRig.axes.x.toFixed(2)], ['Y', activeRig.axes.y.toFixed(2)], ['Z', activeRig.axes.z.toFixed(2)]];
+      } else if (activeRig.type === 'press') {
+        chips = [['RAM', (activeRig.axes.ram * 100).toFixed(0) + '%']];
+      } else if (activeRig.type === 'laser') {
+        chips = [['FOCUS-Z', activeRig.axes.z.toFixed(2)], ['BEAM', state.actuatorOn ? 'ON' : 'OFF']];
+      } else {
+        chips = [
+          ['BELT', (activeRig.axes.speed * 12).toFixed(1) + ' m/m'],
+          ['SCAN', state.visionResult.status]
+        ];
+      }
+      c.innerHTML = chips.map(([k,v]) =>
+        `<div class="px-2 py-1 rounded bg-[#12161d] border border-slate-700/80 flex items-center gap-1.5">
+          <span class="text-sky-400 font-bold">${k}</span>
+          <span class="text-slate-100">${v}</span>
+        </div>`
+      ).join('');
+    }
+
+    // --- UI: SENSORS & I/O ---
+    let ioKey = '';
+    function renderSensorsAndIO() {
+      const key = JSON.stringify([state.sensors, state.di, state.do]);
+      if (key === ioKey) return;
+      ioKey = key;
+      const sList = document.getElementById('sensorList');
+      sList.innerHTML = state.sensors.map((s, i) => `
+        <button onclick="toggleSensor(${i})" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded border border-slate-700 bg-[#1e222a] hover:bg-slate-800 text-[11px]">
+          <span class="font-mono-tech text-slate-300"><strong class="text-sky-400">${s.id}</strong> ${s.name}</span>
+          <span class="w-2.5 h-2.5 rounded-full ${s.active ? 'bg-emerald-400 shadow-[0_0_6px_#4ade80]' : 'bg-red-500'}"></span>
+        </button>
+      `).join('');
+
+      const diGrid = document.getElementById('diGrid');
+      const doGrid = document.getElementById('doGrid');
+      diGrid.innerHTML = state.di.map((on, i) => `
+        <div class="flex items-center justify-between px-2 py-1 rounded bg-[#1e222a] border border-slate-700/70">
+          <span class="text-slate-400">DI${i} ${diLabels[i]}</span>
+          <span class="w-2 h-2 rounded-full ${on ? 'bg-emerald-400 shadow-[0_0_5px_#4ade80]' : 'bg-slate-600'}"></span>
+        </div>
+      `).join('');
+      doGrid.innerHTML = state.do.map((on, i) => `
+        <div class="flex items-center justify-between px-2 py-1 rounded bg-[#1e222a] border border-slate-700/70">
+          <span class="text-slate-400">DO${i} ${doLabels[i]}</span>
+          <span class="w-2 h-2 rounded-full ${on ? 'bg-amber-400 shadow-[0_0_5px_#facc15]' : 'bg-slate-600'}"></span>
+        </div>
+      `).join('');
+    }
+    window.toggleSensor = (idx) => {
+      state.sensors[idx].manual = !state.sensors[idx].manual;
+      state.sensors[idx].active = !state.sensors[idx].active;
+      renderSensorsAndIO();
+    };
+
+    // --- VISION CANVAS PREVIEW ---
+    const visCanvas = document.getElementById('visionCanvas');
+    const visCtx = visCanvas.getContext('2d');
+    function drawVisionPreview() {
+      const w = visCanvas.width, h = visCanvas.height;
+      visCtx.fillStyle = '#090d14'; visCtx.fillRect(0, 0, w, h);
+
+      // Subtle grid
+      visCtx.strokeStyle = 'rgba(56,189,248,0.12)'; visCtx.lineWidth = 1;
+      for (let x = 0; x < w; x += 20) { visCtx.beginPath(); visCtx.moveTo(x, 0); visCtx.lineTo(x, h); visCtx.stroke(); }
+      for (let y = 0; y < h; y += 20) { visCtx.beginPath(); visCtx.moveTo(0, y); visCtx.lineTo(w, y); visCtx.stroke(); }
+
+      // Target PCB/Object silhouette
+      const ox = w/2 + state.visionResult.dx * 120;
+      const oy = h/2 + state.visionResult.dy * 120;
+      visCtx.save();
+      visCtx.translate(ox, oy);
+      visCtx.rotate(state.visionResult.dt * Math.PI / 180);
+      visCtx.fillStyle = '#14532d'; visCtx.fillRect(-48, -32, 96, 64);
+      visCtx.strokeStyle = state.visionResult.status === 'OK' ? '#22c55e' : '#ef4444';
+      visCtx.lineWidth = 2; visCtx.strokeRect(-54, -38, 108, 76);
+      visCtx.restore();
+
+      // Crosshair
+      visCtx.strokeStyle = 'rgba(56,189,248,0.7)'; visCtx.lineWidth = 1;
+      visCtx.beginPath(); visCtx.moveTo(w/2 - 18, h/2); visCtx.lineTo(w/2 + 18, h/2); visCtx.stroke();
+      visCtx.beginPath(); visCtx.moveTo(w/2, h/2 - 18); visCtx.lineTo(w/2, h/2 + 18); visCtx.stroke();
+
+      // Text overlay
+      visCtx.fillStyle = '#38bdf8'; visCtx.font = 'bold 10px monospace';
+      visCtx.fillText(`CAM: ${machineMeta[state.activeMachine].tag}`, 8, 14);
+      document.getElementById('visDX').textContent = (state.visionResult.dx >= 0 ? '+' : '') + state.visionResult.dx.toFixed(2);
+      document.getElementById('visDY').textContent = (state.visionResult.dy >= 0 ? '+' : '') + state.visionResult.dy.toFixed(2);
+      document.getElementById('visDT').textContent = state.visionResult.dt.toFixed(2) + '°';
+      const vb = document.getElementById('visionBadge');
+      vb.textContent = state.visionResult.status;
+      vb.className = state.visionResult.status === 'OK'
+        ? 'text-[10px] font-mono-tech font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+        : 'text-[10px] font-mono-tech font-bold px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/40';
+    }
+
+    // --- EVENT LISTENERS ---
+    document.querySelectorAll('.machine-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchMachine(btn.dataset.machine));
+    });
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active', 'text-sky-400'));
+        btn.classList.add('active');
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+        document.getElementById('tab-' + btn.dataset.tab).classList.remove('hidden');
+      });
+    });
+
+    document.getElementById('toggleSidebarBtn').addEventListener('click', () => {
+      document.getElementById('rightSidebar').classList.toggle('hidden');
+      setTimeout(onResize, 50);
+    });
+
+    document.getElementById('plcConnectBtn').addEventListener('click', (e) => {
+      state.plcConnected = !state.plcConnected;
+      const led = document.getElementById('plcLed');
+      const txt = document.getElementById('plcStatusText');
+      if (state.plcConnected) {
+        led.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 led-pulse';
+        txt.className = 'text-emerald-400'; txt.textContent = 'CONNECTED';
+        e.target.textContent = 'Ngắt kết nối';
+      } else {
+        led.className = 'w-2.5 h-2.5 rounded-full bg-red-500';
+        txt.className = 'text-red-400'; txt.textContent = 'DISCONNECTED';
+        e.target.textContent = 'Kết nối lại';
+        state.running = false; updateStatusUI();
+      }
+    });
+
+    document.getElementById('btnStart').addEventListener('click', () => {
+      if (state.estop || !state.plcConnected) return;
+      state.running = true;
+      state.manualJogOverride = false;
+      document.getElementById('jogModeBadge').textContent = 'AUTO';
+      updateStatusUI();
+    });
+
+    document.getElementById('btnStop').addEventListener('click', () => {
+      state.running = false;
+      state.actuatorOn = false;
+      updateStatusUI();
+    });
+
+    document.getElementById('btnReset').addEventListener('click', () => {
+      state.estop = false;
+      state.running = false;
+      state.actuatorOn = false;
+      state.manualJogOverride = false;
+      if (activeRig.type === 'glue') {
+        activeRig.wpIndex = 0;
+        activeRig.lastDotPos = null;
+        while (activeRig.glueTrailGroup.children.length > 0) {
+          activeRig.glueTrailGroup.remove(activeRig.glueTrailGroup.children[0]);
+        }
+      }
+      updateStatusUI();
+    });
+
+    document.getElementById('btnEstop').addEventListener('click', () => {
+      state.estop = !state.estop;
+      if (state.estop) { state.running = false; state.actuatorOn = false; }
+      updateStatusUI();
+    });
+
+    document.getElementById('btnActuator').addEventListener('click', () => {
+      if (state.estop) return;
+      state.actuatorOn = !state.actuatorOn;
+      updateStatusUI();
+    });
+
+    document.getElementById('speedSlider').addEventListener('input', (e) => {
+      state.speed = parseFloat(e.target.value);
+      document.getElementById('speedValue').textContent = state.speed.toFixed(1) + 'x';
+    });
+
+    document.getElementById('btnSaveWaypoint').addEventListener('click', () => {
+      if (!activeRig.axes) return;
+      state.waypoints.push({ machine: state.activeMachine, data: { ...activeRig.axes } });
+      const list = document.getElementById('waypointList');
+      list.innerHTML = state.waypoints.map((wp, idx) =>
+        `<div class="px-2 py-1 rounded bg-[#1e222a] border border-slate-700 text-slate-300 flex justify-between">
+          <span class="text-sky-400">P${idx+1}</span>
+          <span>${Object.entries(wp.data).map(([k,v])=>`${k.toUpperCase()}:${Number(v).toFixed(1)}`).join(' ')}</span>
+        </div>`
+      ).join('');
+    });
+
+    document.getElementById('btnClearWaypoints').addEventListener('click', () => {
+      state.waypoints = [];
+      document.getElementById('waypointList').innerHTML = '<div class="text-slate-500 italic py-2 text-center">Chưa có điểm nào được lưu.</div>';
+    });
+
+    // --- ANIMATION LOOP ---
+    let lastTime = performance.now();
+    let frameCounter = 0, fpsTimer = 0;
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      frameCounter++; fpsTimer += dt;
+      if (fpsTimer >= 0.5) {
+        document.getElementById('fpsCounter').textContent = Math.round(frameCounter / fpsTimer);
+        frameCounter = 0; fpsTimer = 0;
+      }
+
+      controls.update();
+
+      if (state.running && !state.estop) {
+        state.simTime += dt * state.speed;
+      }
+
+      updateTowerLight(activeRig.towerLight);
+
+      // Update active machine simulation
+      if (activeRig.type === 'glue') {
+        if (state.running && !state.manualJogOverride) {
+          const wps = activeRig.waypoints;
+          activeRig.wpIndex += dt * state.speed * 18;
+          if (activeRig.wpIndex >= wps.length) {
+            activeRig.wpIndex = 0;
+            while (activeRig.glueTrailGroup.children.length > 0) {
+              activeRig.glueTrailGroup.remove(activeRig.glueTrailGroup.children[0]);
+            }
+            state.totalCount++; state.okCount++;
+            updateStatusUI();
+          }
+          const idx = Math.floor(activeRig.wpIndex);
+          const p = wps[idx];
+          activeRig.axes.x = p.x;
+          activeRig.axes.z = p.z;
+          activeRig.axes.y = p.y;
+          state.actuatorOn = p.dispense;
+
+          if (p.dispense) {
+            const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.024, 8), mats.glueYellow);
+            dot.position.set(p.x, 0, p.z);
+            activeRig.glueTrailGroup.add(dot);
+          }
+        }
+        activeRig.carriageGroup.position.x = activeRig.axes.x;
+        activeRig.bridgeGroup.position.z = activeRig.axes.z - 0.15;
+        activeRig.zHeadGroup.position.y = -0.86 + activeRig.axes.y;
+        activeRig.glueTipMat.emissiveIntensity = state.actuatorOn ? 1.8 : 0;
+      } else if (activeRig.type === 'scara') {
+        if (state.running && !state.manualJogOverride) {
+          const t = state.simTime * 1.4;
+          const phase = t % 4;
+          activeRig.axes.j1 = Math.sin(t * 0.785) * 65;
+          activeRig.axes.j2 = Math.cos(t * 0.785) * 45;
+          activeRig.axes.z = (phase < 0.7 || (phase > 2 && phase < 2.7)) ? 0.36 : 0.05;
+          activeRig.axes.r = (t * 90) % 360;
+          state.actuatorOn = phase > 0.4 && phase < 2.4;
+          activeRig.heldChip.visible = state.actuatorOn;
+        }
+        activeRig.j1Group.rotation.y = THREE.MathUtils.degToRad(activeRig.axes.j1);
+        activeRig.j2Group.rotation.y = THREE.MathUtils.degToRad(activeRig.axes.j2);
+        activeRig.zShaftGroup.position.y = 0.12 - activeRig.axes.z;
+        activeRig.zShaftGroup.rotation.y = THREE.MathUtils.degToRad(activeRig.axes.r);
+      } else if (activeRig.type === 'robot6') {
+        if (state.running && !state.manualJogOverride) {
+          const t = state.simTime * 1.1;
+          activeRig.axes.j1 = Math.sin(t) * 55;
+          activeRig.axes.j2 = -15 + Math.cos(t * 2) * 18;
+          activeRig.axes.j3 = 30 + Math.sin(t * 2) * 20;
+          activeRig.axes.j5 = 25 + Math.cos(t * 2) * 20;
+          activeRig.axes.j6 = (t * 60) % 360;
+          state.actuatorOn = Math.sin(t) > 0;
+          activeRig.carriedBox.visible = state.actuatorOn;
+        }
+        activeRig.j1.rotation.y = THREE.MathUtils.degToRad(activeRig.axes.j1);
+        activeRig.j2.rotation.x = THREE.MathUtils.degToRad(activeRig.axes.j2);
+        activeRig.j3.rotation.x = THREE.MathUtils.degToRad(activeRig.axes.j3);
+        activeRig.j4.rotation.z = THREE.MathUtils.degToRad(activeRig.axes.j4);
+        activeRig.j5.rotation.x = THREE.MathUtils.degToRad(activeRig.axes.j5);
+        activeRig.j6.rotation.z = THREE.MathUtils.degToRad(activeRig.axes.j6);
+        const jawSpread = state.actuatorOn ? 0.13 : 0.2;
+        activeRig.jawL.position.x = -jawSpread;
+        activeRig.jawR.position.x = jawSpread;
+      } else if (activeRig.type === 'vision') {
+        const bSpd = (activeRig.axes.speed || 1.0) * state.speed;
+        let flash = false;
+        let pusherActive = false;
+        if (state.running && !state.estop) {
+          activeRig.items.forEach(pcb => {
+            pcb.position.x += dt * bSpd * 1.25;
+            if (Math.abs(pcb.position.x) < 0.25 && !pcb.userData.scanned) {
+              pcb.userData.scanned = true;
+              pcb.userData.isNG = Math.random() < 0.3;
+              flash = true;
+              state.totalCount++;
+              if (pcb.userData.isNG) {
+                state.ngCount++;
+                pcb.material.color.setHex(0x991b1b);
+                state.visionResult = { status: 'NG', dx: 0.18, dy: -0.14, dt: 4.5 };
+              } else {
+                state.okCount++;
+                pcb.material.color.setHex(0x16a34a);
+                state.visionResult = { status: 'OK', dx: 0.01, dy: -0.01, dt: 0.08 };
+              }
+              updateStatusUI();
+            }
+            if (pcb.userData.isNG && pcb.position.x > 1.2 && pcb.position.x < 1.8) {
+              pcb.position.z = Math.min(1.4, pcb.position.z + dt * 4.5);
+              pusherActive = true;
+            }
+            if (pcb.position.x > 3.5) {
+              pcb.position.x = -3.4;
+              pcb.position.z = 0;
+              pcb.userData = { scanned: false, isNG: false, pushed: false };
+              pcb.material.color.setHex(0x14532d);
+            }
+          });
+        }
+        activeRig.pusherArm.position.z = THREE.MathUtils.lerp(activeRig.pusherArm.position.z, pusherActive ? 0.1 : -1.0, 0.2);
+        activeRig.lightConeMat.opacity = flash ? 0.45 : 0.14;
+        state.actuatorOn = pusherActive;
+      } else if (activeRig.type === 'cnc') {
+        if (state.running && !state.manualJogOverride) {
+          activeRig.axes.x = Math.sin(state.simTime * 1.6) * 0.55;
+          activeRig.axes.y = Math.cos(state.simTime * 2.1) * 0.28;
+          activeRig.axes.z = 0.25 + Math.sin(state.simTime * 0.9) * 0.18;
+          state.actuatorOn = true;
+          activeRig.endmill.rotation.y += dt * 35;
+        }
+        activeRig.tableGroup.position.x = activeRig.axes.x;
+        activeRig.tableGroup.position.z = activeRig.axes.y;
+        activeRig.spindleGroup.position.y = 2.05 + activeRig.axes.z;
+      } else if (activeRig.type === 'press') {
+        if (state.running && !state.manualJogOverride) {
+          const cycle = (Math.sin(state.simTime * 2.2) + 1) / 2;
+          activeRig.axes.ram = cycle;
+          state.actuatorOn = cycle < 0.25;
+        }
+        activeRig.ramGroup.position.y = 1.85 + activeRig.axes.ram * 1.15;
+      } else if (activeRig.type === 'laser') {
+        if (state.running && !state.manualJogOverride) {
+          activeRig.axes.x = Math.sin(state.simTime * 3.0) * 0.4;
+          state.actuatorOn = true;
+        }
+        activeRig.galvoGroup.position.y = 2.25 + activeRig.axes.z * 0.65;
+        activeRig.galvoGroup.position.x = activeRig.axes.x;
+        activeRig.beamMat.opacity = state.actuatorOn ? (0.55 + Math.sin(now * 0.04) * 0.35) : 0.0;
+      } else if (activeRig.type === 'cobot') {
+        if (state.running && !state.manualJogOverride) {
+          const t = state.simTime * 1.15;
+          activeRig.axes.j1 = Math.sin(t) * 60;
+          activeRig.axes.j2 = -20 + Math.cos(t * 1.5) * 18;
+          activeRig.axes.j3 = 35 + Math.sin(t * 1.5) * 20;
+          activeRig.axes.j5 = 25 + Math.cos(t * 2) * 18;
+          state.actuatorOn = Math.sin(t) > 0;
+        }
+        activeRig.j1.rotation.y = THREE.MathUtils.degToRad(activeRig.axes.j1);
+        activeRig.j2.rotation.x = THREE.MathUtils.degToRad(activeRig.axes.j2);
+        activeRig.j3.rotation.x = THREE.MathUtils.degToRad(activeRig.axes.j3);
+        activeRig.j4.rotation.z = THREE.MathUtils.degToRad(activeRig.axes.j4);
+        activeRig.j5.rotation.x = THREE.MathUtils.degToRad(activeRig.axes.j5);
+        activeRig.j6.rotation.z = THREE.MathUtils.degToRad(activeRig.axes.j6);
+      }
+
+      // Sync I/O array with live state
+      state.di[0] = state.sensors[0].active;
+      state.di[1] = state.sensors[1].active;
+      state.di[2] = state.sensors[2].active;
+      state.di[3] = state.sensors[3].active;
+      state.di[4] = !state.estop;
+      state.di[5] = state.running;
+      state.do[0] = state.actuatorOn;
+      state.do[1] = state.running && !state.estop;
+      state.do[2] = !state.running && !state.estop;
+      state.do[3] = state.estop;
+      state.do[5] = state.running && activeRig.type === 'vision';
+
+      updateAxisChips();
+      renderSensorsAndIO();
+      drawVisionPreview();
+
+      renderer.render(scene, camera);
+    }
+
+    function onResize() {
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w === 0 || h === 0) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+    window.addEventListener('resize', onResize);
+
+    // Initialize App
+    window.onload = () => {
+      switchMachine('glue');
+      animate(performance.now());
+    };
+    window.stopMachine = () => { state.running = false; updateStatusUI(); };
+  </script>
+</body>
+</html>
